@@ -28,7 +28,6 @@ export default function PlanSection({
   billing,
   allPlans,
   tenantId,
-  slug,
 }: {
   billing: BillingInfo;
   allPlans: Plan[];

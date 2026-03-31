@@ -11,7 +11,7 @@ const ROLES = [
   { value: "cashier",  label: "Cajero",         desc: "Solo acceso a la caja / POS" },
 ];
 
-export default function InviteForm({ tenantId, slug }: { tenantId: string; slug: string }) {
+export default function InviteForm({ tenantId }: { tenantId: string; slug: string }) {
   const [email, setEmail]   = useState("");
   const [role, setRole]     = useState("employee");
   const [loading, setLoading] = useState(false);

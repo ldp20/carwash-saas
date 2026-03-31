@@ -7,8 +7,6 @@ import {
   LayoutDashboard, Sparkles, CreditCard, Users, Calendar,
   UserCheck, BarChart3, Package, Building2, Bell, BookOpen,
 } from "lucide-react";
-import type { ModuleKey } from "@/lib/constants";
-
 const MODULE_ICONS: Record<string, React.ElementType> = {
   dashboard: LayoutDashboard,
   servicios: Sparkles,

@@ -75,7 +75,8 @@ export default function NuevaCompraForm({ slug, suppliers, products }: Props) {
       supplier_id: supplierId || null,
       notes,
       expected_date: expectedDate,
-      items: validItems.map(({ _key: _, ...i }) => i),
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      items: validItems.map(({ _key: _omit, ...i }) => i),
     });
     setSaving(false);
 

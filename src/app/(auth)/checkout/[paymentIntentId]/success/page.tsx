@@ -6,7 +6,7 @@
 
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { CheckCircle2, Clock, XCircle, Car } from "lucide-react";
+import { Clock, XCircle, Car } from "lucide-react";
 import SuccessPoller from "./_components/SuccessPoller";
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL!;

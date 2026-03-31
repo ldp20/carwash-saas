@@ -57,7 +57,10 @@ export default async function TenantDetailPage({ params }: { params: { tenantId:
   const plans = plansRes.data ?? [];
   const plan = tenant.plans as { id: string; name: string; label: string } | null;
 
-  const days = daysUntil((tenant as any).next_payment_at);
+  type TenantWithBilling = typeof tenant & { next_payment_at: string | null; last_paid_at: string | null };
+  const t = tenant as TenantWithBilling;
+
+  const days = daysUntil(t.next_payment_at);
   const isOverdue = days !== null && days < 0;
   const isDueSoon = days !== null && days >= 0 && days <= 7;
 
@@ -92,7 +95,7 @@ export default async function TenantDetailPage({ params }: { params: { tenantId:
       {isDueSoon && (
         <div className="mb-4 bg-yellow-50 border border-yellow-200 rounded-lg px-4 py-3 text-sm text-yellow-700 flex items-center gap-2">
           <Clock className="w-4 h-4 flex-shrink-0" />
-          Próximo pago en {days} día{days !== 1 ? "s" : ""} ({fmt((tenant as any).next_payment_at)})
+          Próximo pago en {days} día{days !== 1 ? "s" : ""} ({fmt(t.next_payment_at)})
         </div>
       )}
 
@@ -123,14 +126,14 @@ export default async function TenantDetailPage({ params }: { params: { tenantId:
             </div>
             <div>
               <dt className="text-xs text-gray-400 flex items-center gap-1"><Clock className="w-3 h-3" /> Último pago</dt>
-              <dd className={`font-medium ${(tenant as any).last_paid_at ? "text-gray-900" : "text-gray-400"}`}>
-                {fmt((tenant as any).last_paid_at)}
+              <dd className={`font-medium ${t.last_paid_at ? "text-gray-900" : "text-gray-400"}`}>
+                {fmt(t.last_paid_at)}
               </dd>
             </div>
             <div>
               <dt className="text-xs text-gray-400 flex items-center gap-1"><Clock className="w-3 h-3" /> Próximo pago</dt>
-              <dd className={`font-medium ${isOverdue ? "text-red-600" : isDueSoon ? "text-yellow-600" : (tenant as any).next_payment_at ? "text-gray-900" : "text-gray-400"}`}>
-                {fmt((tenant as any).next_payment_at)}
+              <dd className={`font-medium ${isOverdue ? "text-red-600" : isDueSoon ? "text-yellow-600" : t.next_payment_at ? "text-gray-900" : "text-gray-400"}`}>
+                {fmt(t.next_payment_at)}
                 {days !== null && (
                   <span className="text-xs ml-1 text-gray-400">
                     ({isOverdue ? `vencido` : `en ${days}d`})
@@ -146,8 +149,8 @@ export default async function TenantDetailPage({ params }: { params: { tenantId:
           tenantId={tenant.id}
           currentPlanId={plan?.id ?? ""}
           plans={plans}
-          lastPaidAt={(tenant as any).last_paid_at ?? null}
-          nextPaymentAt={(tenant as any).next_payment_at ?? null}
+          lastPaidAt={t.last_paid_at ?? null}
+          nextPaymentAt={t.next_payment_at ?? null}
         />
 
         {/* Status control */}

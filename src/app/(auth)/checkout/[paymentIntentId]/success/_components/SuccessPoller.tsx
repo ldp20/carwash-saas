@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export default function SuccessPoller({ paymentIntentId }: { paymentIntentId: string }) {
   const router = useRouter();
 
