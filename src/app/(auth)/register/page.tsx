@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Suspense, useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -10,7 +10,15 @@ import { createClient } from "@/lib/supabase/client";
 type Plan = { id: string; name: string; label: string; price_monthly: number };
 
 export default function RegisterPage() {
-  return <PlansLoader />;
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-6 h-6 animate-spin text-primary" />
+      </div>
+    }>
+      <PlansLoader />
+    </Suspense>
+  );
 }
 
 function PlansLoader() {
