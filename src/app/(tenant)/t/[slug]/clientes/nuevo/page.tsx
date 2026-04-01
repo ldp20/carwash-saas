@@ -28,6 +28,7 @@ function NuevoClienteForm({ slug }: { slug: string }) {
     });
     if (error) { toast.error("Error al crear cliente"); setLoading(false); return; }
     toast.success("Cliente creado");
+    router.refresh();
     router.push(`/t/${slug}/clientes`);
   }
 

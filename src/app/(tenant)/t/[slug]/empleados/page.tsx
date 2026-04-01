@@ -23,13 +23,19 @@ export default async function EmpleadosPage({
 
   if (!tu) return null;
 
-  const [employeesRes, commissions] = await Promise.all([
+  const [employeesRes, commissions, branchesRes] = await Promise.all([
     supabase
       .from("employees")
       .select("*, branches(name)")
       .eq("tenant_id", tu.tenant_id)
       .order("full_name"),
     getEmployeeCommissions(tu.tenant_id),
+    supabase
+      .from("branches")
+      .select("id, name")
+      .eq("tenant_id", tu.tenant_id)
+      .eq("is_active", true)
+      .order("name"),
   ]);
 
   const employees = (employeesRes.data ?? []).map((e) => ({
@@ -45,6 +51,7 @@ export default async function EmpleadosPage({
           slug={slug}
           employees={employees}
           commissions={commissions}
+          branches={branchesRes.data ?? []}
         />
       </div>
     </ModuleGuard>
