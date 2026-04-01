@@ -1,7 +1,7 @@
 import ModuleGuard from "@/components/layout/ModuleGuard";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Car } from "lucide-react";
 
 export default async function ClientesPage({ params }: { params: { slug: string } }) {
   const supabase = await createClient();
@@ -34,6 +34,7 @@ export default async function ClientesPage({ params }: { params: { slug: string 
                 <th className="px-6 py-3 text-left">Email</th>
                 <th className="px-6 py-3 text-right">Puntos</th>
                 <th className="px-6 py-3 text-left">Alta</th>
+                <th className="px-6 py-3"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -44,6 +45,11 @@ export default async function ClientesPage({ params }: { params: { slug: string 
                   <td className="px-6 py-3 text-sm text-gray-500">{c.email ?? "-"}</td>
                   <td className="px-6 py-3 text-sm font-semibold text-primary text-right">{c.loyalty_points}</td>
                   <td className="px-6 py-3 text-sm text-gray-400">{new Date(c.created_at).toLocaleDateString("es-PY")}</td>
+                  <td className="px-6 py-3">
+                    <Link href={`/t/${params.slug}/clientes/${c.id}`} className="flex items-center gap-1 text-xs text-gray-400 hover:text-primary transition-colors">
+                      <Car className="w-3.5 h-3.5" /> Ver
+                    </Link>
+                  </td>
                 </tr>
               ))}
               {(!customers || customers.length === 0) && (

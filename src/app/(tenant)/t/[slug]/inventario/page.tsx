@@ -1,7 +1,7 @@
 import ModuleGuard from "@/components/layout/ModuleGuard";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
-import { AlertTriangle, ShoppingCart } from "lucide-react";
+import { AlertTriangle, ShoppingCart, Plus } from "lucide-react";
 
 export default async function InventarioPage({ params }: { params: { slug: string } }) {
   const supabase = await createClient();
@@ -38,7 +38,10 @@ export default async function InventarioPage({ params }: { params: { slug: strin
             >
               <ShoppingCart className="w-4 h-4" /> Nueva compra
             </Link>
-            <Link href={`/t/${params.slug}/inventario/movimientos`} className="btn-secondary text-sm">Movimientos</Link>
+            <Link href={`/t/${params.slug}/inventario/movimientos`} className="flex items-center gap-2 px-3 py-2 text-sm border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">Movimientos</Link>
+            <Link href={`/t/${params.slug}/inventario/nuevo`} className="flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90">
+              <Plus className="w-4 h-4" /> Nuevo producto
+            </Link>
           </div>
         </div>
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">

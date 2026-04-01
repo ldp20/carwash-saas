@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { logout } from "@/actions/auth";
 import {
   Car, LayoutDashboard, Sparkles, CreditCard, Users,
-  Calendar, UserCheck, BarChart3, Package, Building2, LogOut, Bell, BookOpen, UsersRound, UserCircle, Settings,
+  Calendar, UserCheck, BarChart3, Package, Building2, LogOut, Bell, BookOpen, UsersRound, UserCircle, Settings, Megaphone,
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -22,7 +22,8 @@ const NAV_ITEMS = [
   { key: "reportes",        label: "Reportes",        icon: BarChart3 },
   { key: "notificaciones",  label: "Notificaciones",  icon: Bell },
   { key: "contabilidad",    label: "Contabilidad",    icon: BookOpen },
-  { key: "equipo",          label: "Equipo",          icon: UsersRound },
+  { key: "promociones",    label: "Promociones",     icon: Megaphone },
+  { key: "equipo",         label: "Equipo",          icon: UsersRound },
   { key: "configuracion",  label: "Configuración",   icon: Settings },
 ];
 
@@ -32,7 +33,7 @@ export default function TenantSidebar() {
   const base = `/t/${tenant.slug}`;
 
   // "equipo" y "configuracion" son visibles siempre (no requieren módulo extra)
-  const ALWAYS_VISIBLE = ["equipo", "configuracion"];
+  const ALWAYS_VISIBLE = ["equipo", "configuracion", "promociones"];
   const visibleItems = NAV_ITEMS.filter(
     (item) => ALWAYS_VISIBLE.includes(item.key) || hasModule(item.key)
   );
