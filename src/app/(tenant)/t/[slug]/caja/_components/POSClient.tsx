@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useTenant } from "@/context/TenantContext";
 import { toast } from "sonner";
-import { Plus, Trash2, Receipt, ChevronRight, BellRing, Loader2, CheckCircle2 } from "lucide-react";
+import { Plus, Trash2, Receipt, ChevronRight, BellRing, Loader2, CheckCircle2, Printer, X } from "lucide-react";
 
 type VehicleType = { id: string; name: string; icon: string | null };
 type Service = { id: string; name: string };
@@ -26,6 +26,13 @@ type CompletedTicket = {
   id: string;
   number: string;
   total: number;
+  subtotal: number;
+  discount: number;
+  paymentMethod: string;
+  vehicleName: string;
+  licensePlate: string;
+  items: { name: string; price: number }[];
+  createdAt: Date;
 };
 
 const PAYMENT_METHODS = [
@@ -59,6 +66,7 @@ export default function POSClient({ slug }: { slug: string }) {
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [completedTicket, setCompletedTicket] = useState<CompletedTicket | null>(null);
+  const [showReceipt, setShowReceipt] = useState(false);
   const [enabledChannels, setEnabledChannels] = useState<EnabledChannel[]>([]);
   const [sendingChannel, setSendingChannel] = useState<string | null>(null);
   const [sentChannels, setSentChannels] = useState<string[]>([]);
@@ -113,6 +121,7 @@ export default function POSClient({ slug }: { slug: string }) {
     setCompletedTicket(null);
     setEnabledChannels([]);
     setSentChannels([]);
+    setShowReceipt(false);
   }
 
   async function sendNotification(channel: string, ticketId: string) {
@@ -232,7 +241,13 @@ export default function POSClient({ slug }: { slug: string }) {
 
       const activeChannels = (channels as EnabledChannel[]) ?? [];
       setEnabledChannels(activeChannels);
-      setCompletedTicket({ id: ticket.id, number: ticketNumber, total });
+      setCompletedTicket({
+        id: ticket.id, number: ticketNumber, total, subtotal, discount,
+        paymentMethod, licensePlate,
+        vehicleName: vehicleTypes.find((v) => v.id === selectedVehicle)?.name ?? "",
+        items: cart.map((i) => ({ name: i.name, price: i.price })),
+        createdAt: new Date(),
+      });
 
       // Auto-send channels
       for (const ch of activeChannels) {
@@ -264,8 +279,14 @@ export default function POSClient({ slug }: { slug: string }) {
         }
       }
     } else {
-      // No notification module — just reset
-      resetPOS();
+      // No notification module — show receipt then reset
+      setCompletedTicket({
+        id: ticket.id, number: ticketNumber, total, subtotal, discount,
+        paymentMethod, licensePlate,
+        vehicleName: vehicleTypes.find((v) => v.id === selectedVehicle)?.name ?? "",
+        items: cart.map((i) => ({ name: i.name, price: i.price })),
+        createdAt: new Date(),
+      });
     }
   }
 
@@ -277,6 +298,7 @@ export default function POSClient({ slug }: { slug: string }) {
     const needsEmail = enabledChannels.some((c) => c.channel === "email");
 
     return (
+      <>
       <div className="flex h-full items-center justify-center p-6">
         <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-8 max-w-md w-full text-center">
           <CheckCircle2 className="w-12 h-12 text-green-500 mx-auto mb-4" />
@@ -357,14 +379,108 @@ export default function POSClient({ slug }: { slug: string }) {
             </div>
           )}
 
-          <button
-            onClick={resetPOS}
-            className="w-full bg-primary text-white py-3 rounded-lg font-semibold text-sm hover:bg-primary/90 transition-colors"
-          >
-            Nueva venta
-          </button>
+          <div className="flex gap-3">
+            <button
+              onClick={() => setShowReceipt(true)}
+              className="flex-1 flex items-center justify-center gap-2 border border-gray-200 text-gray-700 py-2.5 rounded-lg font-medium text-sm hover:bg-gray-50 transition-colors"
+            >
+              <Printer className="w-4 h-4" /> Comprobante
+            </button>
+            <button
+              onClick={resetPOS}
+              className="flex-1 bg-primary text-white py-2.5 rounded-lg font-semibold text-sm hover:bg-primary/90 transition-colors"
+            >
+              Nueva venta
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* Modal comprobante */}
+      {showReceipt && completedTicket && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 print:bg-white print:p-0 print:block">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm print:rounded-none print:shadow-none print:max-w-full">
+            {/* Header no imprimible */}
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 print:hidden">
+              <h3 className="font-semibold text-gray-900">Comprobante</h3>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => window.print()}
+                  className="flex items-center gap-1.5 text-sm bg-primary text-white px-3 py-1.5 rounded-lg hover:bg-primary/90"
+                >
+                  <Printer className="w-3.5 h-3.5" /> Imprimir
+                </button>
+                <button onClick={() => setShowReceipt(false)} className="text-gray-400 hover:text-gray-600">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Contenido del comprobante */}
+            <div className="p-6 font-mono text-xs space-y-3" id="receipt-content">
+              <div className="text-center space-y-0.5">
+                <p className="font-bold text-base text-gray-900">{tenant.name}</p>
+                <p className="text-gray-500">Comprobante de servicio</p>
+                <p className="text-gray-400">{completedTicket.createdAt.toLocaleDateString("es-PY")} {completedTicket.createdAt.toLocaleTimeString("es-PY", { hour: "2-digit", minute: "2-digit" })}</p>
+              </div>
+
+              <div className="border-t border-dashed border-gray-300 pt-3 space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Ticket N°</span>
+                  <span className="font-semibold">{completedTicket.number}</span>
+                </div>
+                {completedTicket.vehicleName && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Vehículo</span>
+                    <span>{completedTicket.vehicleName}</span>
+                  </div>
+                )}
+                {completedTicket.licensePlate && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Patente</span>
+                    <span className="font-semibold">{completedTicket.licensePlate}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="border-t border-dashed border-gray-300 pt-3 space-y-1.5">
+                {completedTicket.items.map((item, i) => (
+                  <div key={i} className="flex justify-between">
+                    <span className="text-gray-700 truncate flex-1 mr-2">{item.name}</span>
+                    <span>Gs. {Math.round(item.price).toLocaleString("es-PY")}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="border-t border-dashed border-gray-300 pt-3 space-y-1">
+                <div className="flex justify-between text-gray-500">
+                  <span>Subtotal</span>
+                  <span>Gs. {Math.round(completedTicket.subtotal).toLocaleString("es-PY")}</span>
+                </div>
+                {completedTicket.discount > 0 && (
+                  <div className="flex justify-between text-red-500">
+                    <span>Descuento</span>
+                    <span>-Gs. {Math.round(completedTicket.discount).toLocaleString("es-PY")}</span>
+                  </div>
+                )}
+                <div className="flex justify-between font-bold text-sm text-gray-900 pt-1 border-t border-dashed border-gray-300">
+                  <span>TOTAL</span>
+                  <span>Gs. {Math.round(completedTicket.total).toLocaleString("es-PY")}</span>
+                </div>
+                <div className="flex justify-between text-gray-500 pt-1">
+                  <span>Forma de pago</span>
+                  <span className="capitalize">{completedTicket.paymentMethod === "cash" ? "Efectivo" : completedTicket.paymentMethod === "card" ? "Tarjeta" : "Transferencia"}</span>
+                </div>
+              </div>
+
+              <div className="text-center text-gray-400 border-t border-dashed border-gray-300 pt-3">
+                ¡Gracias por su preferencia!
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      </>
     );
   }
 
