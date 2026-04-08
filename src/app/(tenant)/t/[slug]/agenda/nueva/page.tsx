@@ -13,9 +13,10 @@ function NuevaCitaForm({ slug }: { slug: string }) {
   const { tenant } = useTenant();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [customers, setCustomers] = useState<{ id: string; full_name: string }[]>([]);
+  const [customers, setCustomers]     = useState<{ id: string; full_name: string }[]>([]);
   const [vehicleTypes, setVehicleTypes] = useState<{ id: string; name: string }[]>([]);
-  const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
+  const [branches, setBranches]       = useState<{ id: string; name: string }[]>([]);
+  const [employees, setEmployees]     = useState<{ id: string; full_name: string }[]>([]);
   const supabase = createClient();
 
   useEffect(() => {
@@ -23,10 +24,12 @@ function NuevaCitaForm({ slug }: { slug: string }) {
       supabase.from("customers").select("id, full_name").eq("tenant_id", tenant.id).order("full_name"),
       supabase.from("vehicle_types").select("id, name").eq("tenant_id", tenant.id).order("sort_order"),
       supabase.from("branches").select("id, name").eq("tenant_id", tenant.id).eq("is_active", true),
-    ]).then(([c, vt, b]) => {
+      supabase.from("employees").select("id, full_name").eq("tenant_id", tenant.id).eq("is_active", true).order("full_name"),
+    ]).then(([c, vt, b, emp]) => {
       setCustomers(c.data ?? []);
       setVehicleTypes(vt.data ?? []);
       setBranches(b.data ?? []);
+      setEmployees(emp.data ?? []);
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -40,9 +43,10 @@ function NuevaCitaForm({ slug }: { slug: string }) {
       branch_id: fd.get("branch_id") as string,
       customer_id: fd.get("customer_id") as string,
       vehicle_type_id: (fd.get("vehicle_type_id") as string) || null,
-      license_plate: (fd.get("license_plate") as string) || null,
-      scheduled_at: fd.get("scheduled_at") as string,
-      notes: (fd.get("notes") as string) || null,
+      license_plate:   (fd.get("license_plate") as string) || null,
+      scheduled_at:    fd.get("scheduled_at") as string,
+      employee_id:     (fd.get("employee_id") as string) || null,
+      notes:           (fd.get("notes") as string) || null,
       status: "pending",
     });
     if (error) { toast.error("Error al crear la cita"); setLoading(false); return; }
@@ -87,6 +91,15 @@ function NuevaCitaForm({ slug }: { slug: string }) {
           <label className="block text-sm font-medium text-gray-700 mb-1">Fecha y hora *</label>
           <input name="scheduled_at" type="datetime-local" required className="input-field" />
         </div>
+        {employees.length > 0 && (
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Empleado asignado</label>
+            <select name="employee_id" className="input-field">
+              <option value="">Sin asignar</option>
+              {employees.map((e) => <option key={e.id} value={e.id}>{e.full_name}</option>)}
+            </select>
+          </div>
+        )}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
           <textarea name="notes" className="input-field h-20 resize-none" />

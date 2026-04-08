@@ -4,13 +4,14 @@ import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useTenant } from "@/context/TenantContext";
 import { toast } from "sonner";
-import { Plus, Trash2, Receipt, ChevronRight, BellRing, Loader2, CheckCircle2, Printer, X } from "lucide-react";
+import { Plus, Trash2, Receipt, ChevronRight, BellRing, Loader2, CheckCircle2, Printer, X, UserSearch, FileText, Search } from "lucide-react";
 
 type VehicleType = { id: string; name: string; icon: string | null };
 type Service = { id: string; name: string };
 type ServicePrice = { service_id: string; vehicle_type_id: string; price: number; services: Service };
 type Combo = { id: string; name: string; price: number };
 type Employee = { id: string; full_name: string };
+type Customer = { id: string; full_name: string; phone: string | null; email: string | null };
 
 type CartItem = {
   id: string;
@@ -53,8 +54,11 @@ export default function POSClient({ slug }: { slug: string }) {
   const [servicePrices, setServicePrices] = useState<ServicePrice[]>([]);
   const [combos, setCombos] = useState<Combo[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [selectedVehicle, setSelectedVehicle] = useState<string>("");
   const [selectedEmployee, setSelectedEmployee] = useState<string>("");
+  const [selectedCustomer, setSelectedCustomer] = useState<string>("");
+  const [customerSearch, setCustomerSearch] = useState("");
   const [licensePlate, setLicensePlate] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [paymentMethod, setPaymentMethod] = useState("cash");
@@ -67,6 +71,12 @@ export default function POSClient({ slug }: { slug: string }) {
   const [customerEmail, setCustomerEmail] = useState("");
   const [completedTicket, setCompletedTicket] = useState<CompletedTicket | null>(null);
   const [showReceipt, setShowReceipt] = useState(false);
+  const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+  const [invoiceReceptor, setInvoiceReceptor] = useState({ nombre: "", ruc: "", tipoDocumento: 5, numeroDocumento: "", email: "" });
+  const [emittingInvoice, setEmittingInvoice] = useState(false);
+  const [lookingUpRuc, setLookingUpRuc] = useState(false);
+  const [rucError, setRucError] = useState<string | null>(null);
+  const [invoiceCdc, setInvoiceCdc] = useState<string | null>(null);
   const [enabledChannels, setEnabledChannels] = useState<EnabledChannel[]>([]);
   const [sendingChannel, setSendingChannel] = useState<string | null>(null);
   const [sentChannels, setSentChannels] = useState<string[]>([]);
@@ -79,7 +89,7 @@ export default function POSClient({ slug }: { slug: string }) {
   }, []);
 
   async function loadData() {
-    const [vtRes, spRes, combosRes, empRes] = await Promise.all([
+    const [vtRes, spRes, combosRes, empRes, custRes] = await Promise.all([
       supabase.from("vehicle_types").select("*").eq("tenant_id", tenant.id).order("sort_order"),
       supabase
         .from("service_prices")
@@ -87,12 +97,14 @@ export default function POSClient({ slug }: { slug: string }) {
         .eq("tenant_id", tenant.id),
       supabase.from("combos").select("*").eq("tenant_id", tenant.id).eq("is_active", true),
       supabase.from("employees").select("id, full_name").eq("tenant_id", tenant.id).eq("is_active", true).order("full_name"),
+      supabase.from("customers").select("id, full_name, phone, email").eq("tenant_id", tenant.id).order("full_name"),
     ]);
 
     setVehicleTypes((vtRes.data as VehicleType[]) ?? []);
     setServicePrices((spRes.data as unknown as ServicePrice[]) ?? []);
     setCombos((combosRes.data as Combo[]) ?? []);
     setEmployees((empRes.data as Employee[]) ?? []);
+    setCustomers((custRes.data as Customer[]) ?? []);
   }
 
   const availableServices = servicePrices.filter(
@@ -115,6 +127,8 @@ export default function POSClient({ slug }: { slug: string }) {
     setLicensePlate("");
     setSelectedVehicle("");
     setSelectedEmployee("");
+    setSelectedCustomer("");
+    setCustomerSearch("");
     setDiscount(0);
     setCustomerPhone("");
     setCustomerEmail("");
@@ -122,6 +136,17 @@ export default function POSClient({ slug }: { slug: string }) {
     setEnabledChannels([]);
     setSentChannels([]);
     setShowReceipt(false);
+    setShowInvoiceModal(false);
+    setInvoiceCdc(null);
+    setInvoiceReceptor({ nombre: "", ruc: "", tipoDocumento: 5, numeroDocumento: "", email: "" });
+    setRucError(null);
+  }
+
+  function selectCustomer(c: Customer) {
+    setSelectedCustomer(c.id);
+    setCustomerSearch(c.full_name);
+    if (c.phone) setCustomerPhone(c.phone);
+    if (c.email) setCustomerEmail(c.email);
   }
 
   async function sendNotification(channel: string, ticketId: string) {
@@ -198,6 +223,7 @@ export default function POSClient({ slug }: { slug: string }) {
         ticket_number: ticketNumber,
         vehicle_type_id: selectedVehicle,
         license_plate: licensePlate || null,
+        customer_id: selectedCustomer || null,
         subtotal,
         discount,
         total,
@@ -290,6 +316,65 @@ export default function POSClient({ slug }: { slug: string }) {
     }
   }
 
+  async function lookupRuc(ruc: string) {
+    const clean = ruc.replace(/\s/g, "");
+    if (clean.length < 5) return;
+    setLookingUpRuc(true);
+    setRucError(null);
+    try {
+      const res = await fetch(`/api/sifen/ruc/${encodeURIComponent(clean)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        setRucError(data.error ?? "RUC no encontrado");
+        setInvoiceReceptor((p) => ({ ...p, nombre: "" }));
+      } else {
+        setInvoiceReceptor((p) => ({ ...p, nombre: data.razonSocial }));
+        setRucError(data.activo ? null : "RUC inactivo en SET");
+      }
+    } catch {
+      setRucError("Error al consultar RUC");
+    } finally {
+      setLookingUpRuc(false);
+    }
+  }
+
+  async function emitInvoice() {
+    if (!completedTicket) return;
+    setEmittingInvoice(true);
+    try {
+      const res = await fetch("/api/sifen/emit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ticketId: completedTicket.id,
+          tenantId: tenant.id,
+          receptor: {
+            nombre:          invoiceReceptor.nombre  || undefined,
+            ruc:             invoiceReceptor.ruc     || undefined,
+            tipoDocumento:   invoiceReceptor.tipoDocumento,
+            numeroDocumento: invoiceReceptor.numeroDocumento || undefined,
+            email:           invoiceReceptor.email   || undefined,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(`Error al emitir factura: ${data.error}`);
+      } else if (data.pending) {
+        toast.info("Factura enviada. Se procesará en breve — verificá en historial de tickets.");
+        setShowInvoiceModal(false);
+      } else {
+        setInvoiceCdc(data.cdc);
+        toast.success(`Factura ${data.invoiceNumber} aprobada por SIFEN`);
+        setShowInvoiceModal(false);
+      }
+    } catch {
+      toast.error("Error de conexión al emitir factura");
+    } finally {
+      setEmittingInvoice(false);
+    }
+  }
+
   // ─── Post-checkout success panel ──────────────────────────────────────────
   if (completedTicket) {
     const manualChannels = enabledChannels.filter((c) => !c.auto_send);
@@ -379,6 +464,18 @@ export default function POSClient({ slug }: { slug: string }) {
             </div>
           )}
 
+          {/* Factura emitida — link KuDE */}
+          {invoiceCdc && (
+            <a
+              href={`/api/sifen/kude/${invoiceCdc}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full flex items-center justify-center gap-2 bg-green-50 border border-green-200 text-green-700 py-2 rounded-lg text-sm font-medium hover:bg-green-100 transition-colors mb-3"
+            >
+              <FileText className="w-4 h-4" /> Descargar KuDE (PDF)
+            </a>
+          )}
+
           <div className="flex gap-3">
             <button
               onClick={() => setShowReceipt(true)}
@@ -386,6 +483,14 @@ export default function POSClient({ slug }: { slug: string }) {
             >
               <Printer className="w-4 h-4" /> Comprobante
             </button>
+            {!invoiceCdc && (
+              <button
+                onClick={() => setShowInvoiceModal(true)}
+                className="flex-1 flex items-center justify-center gap-2 border border-blue-200 text-blue-600 py-2.5 rounded-lg font-medium text-sm hover:bg-blue-50 transition-colors"
+              >
+                <FileText className="w-4 h-4" /> Factura
+              </button>
+            )}
             <button
               onClick={resetPOS}
               className="flex-1 bg-primary text-white py-2.5 rounded-lg font-semibold text-sm hover:bg-primary/90 transition-colors"
@@ -395,6 +500,97 @@ export default function POSClient({ slug }: { slug: string }) {
           </div>
         </div>
       </div>
+
+      {/* Modal factura electrónica */}
+      {showInvoiceModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+              <h3 className="font-semibold text-gray-900 flex items-center gap-2">
+                <FileText className="w-4 h-4 text-blue-500" /> Emitir Factura Electrónica
+              </h3>
+              <button onClick={() => setShowInvoiceModal(false)} className="text-gray-400 hover:text-gray-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <p className="text-xs text-gray-500">
+                Dejá los campos vacíos para emitir como cliente <strong>innominado</strong>. Si el cliente tiene RUC, completá el RUC y razón social.
+              </p>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre / Razón social</label>
+                <input
+                  value={invoiceReceptor.nombre}
+                  onChange={(e) => setInvoiceReceptor((p) => ({ ...p, nombre: e.target.value }))}
+                  placeholder="Sin nombre"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">RUC (con DV)</label>
+                  <div className="relative">
+                    <input
+                      value={invoiceReceptor.ruc}
+                      onChange={(e) => {
+                        setInvoiceReceptor((p) => ({ ...p, ruc: e.target.value }));
+                        setRucError(null);
+                      }}
+                      onBlur={(e) => { if (e.target.value) lookupRuc(e.target.value); }}
+                      placeholder="12345678-9"
+                      className={`w-full px-3 py-2 pr-8 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 ${rucError ? "border-red-300" : "border-gray-200"}`}
+                    />
+                    <div className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400">
+                      {lookingUpRuc
+                        ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        : invoiceReceptor.ruc && !rucError
+                        ? <Search className="w-3.5 h-3.5 text-green-500" />
+                        : <Search className="w-3.5 h-3.5" />
+                      }
+                    </div>
+                  </div>
+                  {rucError && <p className="text-xs text-red-500 mt-1">{rucError}</p>}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Cédula (si no tiene RUC)</label>
+                  <input
+                    value={invoiceReceptor.numeroDocumento}
+                    onChange={(e) => setInvoiceReceptor((p) => ({ ...p, numeroDocumento: e.target.value }))}
+                    placeholder="1234567"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Email del receptor</label>
+                <input
+                  type="email"
+                  value={invoiceReceptor.email}
+                  onChange={(e) => setInvoiceReceptor((p) => ({ ...p, email: e.target.value }))}
+                  placeholder="cliente@email.com (opcional)"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                />
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button
+                  onClick={() => setShowInvoiceModal(false)}
+                  className="flex-1 border border-gray-200 text-gray-600 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={emitInvoice}
+                  disabled={emittingInvoice}
+                  className="flex-1 bg-blue-600 text-white py-2.5 rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {emittingInvoice ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+                  {emittingInvoice ? "Emitiendo..." : "Emitir factura"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal comprobante */}
       {showReceipt && completedTicket && (
@@ -517,6 +713,55 @@ export default function POSClient({ slug }: { slug: string }) {
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Customer search */}
+        <div className="mb-5 relative">
+          <p className="text-sm font-medium text-gray-700 mb-2">
+            <UserSearch className="w-4 h-4 inline mr-1 text-gray-400" />
+            Cliente (opcional)
+          </p>
+          <div className="flex gap-2">
+            <input
+              value={customerSearch}
+              onChange={(e) => {
+                setCustomerSearch(e.target.value);
+                if (!e.target.value) { setSelectedCustomer(""); setCustomerPhone(""); setCustomerEmail(""); }
+              }}
+              placeholder="Buscar por nombre..."
+              className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+            {selectedCustomer && (
+              <button onClick={() => { setSelectedCustomer(""); setCustomerSearch(""); setCustomerPhone(""); setCustomerEmail(""); }} className="text-gray-400 hover:text-gray-600 px-2">
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+          {customerSearch.length >= 2 && !selectedCustomer && (
+            <div className="absolute z-10 top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+              {customers
+                .filter((c) => c.full_name.toLowerCase().includes(customerSearch.toLowerCase()))
+                .slice(0, 8)
+                .map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => selectCustomer(c)}
+                    className="w-full text-left px-4 py-2.5 hover:bg-gray-50 transition-colors"
+                  >
+                    <p className="text-sm font-medium text-gray-800">{c.full_name}</p>
+                    <p className="text-xs text-gray-400">{c.phone ?? c.email ?? "Sin contacto"}</p>
+                  </button>
+                ))}
+              {customers.filter((c) => c.full_name.toLowerCase().includes(customerSearch.toLowerCase())).length === 0 && (
+                <div className="px-4 py-3 text-sm text-gray-400">Sin resultados</div>
+              )}
+            </div>
+          )}
+          {selectedCustomer && (
+            <p className="text-xs text-green-600 mt-1">
+              ✓ {customerPhone && `Tel: ${customerPhone}`}{customerPhone && customerEmail && " · "}{customerEmail && `Email: ${customerEmail}`}
+            </p>
+          )}
         </div>
 
         {/* License plate */}

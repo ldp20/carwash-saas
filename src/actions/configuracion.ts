@@ -55,6 +55,7 @@ export type FiscalConfig = {
   punto_expedicion: string;
   numero_desde: number;
   numero_hasta: number;
+  ekuatia_api_key: string;
 };
 
 export async function saveFiscalConfig(tenantId: string, slug: string, data: FiscalConfig) {
@@ -75,6 +76,7 @@ export async function saveFiscalConfig(tenantId: string, slug: string, data: Fis
       punto_expedicion:      data.punto_expedicion || "001",
       numero_desde:          data.numero_desde || 1,
       numero_hasta:          data.numero_hasta || 999999,
+      ekuatia_api_key:       data.ekuatia_api_key || null,
       updated_at:            new Date().toISOString(),
     },
     { onConflict: "tenant_id" }

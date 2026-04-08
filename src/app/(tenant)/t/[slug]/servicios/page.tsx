@@ -17,7 +17,7 @@ export default async function ServiciosPage({ params }: { params: { slug: string
   const [servicesRes, combosRes] = await Promise.all([
     supabase
       .from("services")
-      .select("id, name, duration_min, is_active")
+      .select("id, name, duration_min, is_active, service_prices(vehicle_type_id, price, vehicle_types(name))")
       .eq("tenant_id", tu.tenant_id)
       .order("name"),
     supabase

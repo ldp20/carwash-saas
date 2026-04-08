@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Save } from "lucide-react";
+import { Loader2, Save, Eye, EyeOff } from "lucide-react";
 import { saveFiscalConfig, type FiscalConfig } from "@/actions/configuracion";
 
 interface Props {
@@ -13,6 +13,7 @@ interface Props {
 
 export default function FiscalConfigForm({ tenantId, slug, initial }: Props) {
   const [saving, setSaving] = useState(false);
+  const [showApiKey, setShowApiKey] = useState(false);
   const [form, setForm] = useState<FiscalConfig>({
     razon_social:          initial.razon_social          ?? "",
     ruc:                   initial.ruc                   ?? "",
@@ -26,6 +27,7 @@ export default function FiscalConfigForm({ tenantId, slug, initial }: Props) {
     punto_expedicion:      initial.punto_expedicion      ?? "001",
     numero_desde:          initial.numero_desde          ?? 1,
     numero_hasta:          initial.numero_hasta          ?? 999999,
+    ekuatia_api_key:       initial.ekuatia_api_key       ?? "",
   });
 
   function set(field: keyof FiscalConfig, value: string | number) {
@@ -195,6 +197,35 @@ export default function FiscalConfigForm({ tenantId, slug, initial }: Props) {
           <p className="text-xs text-gray-400 mt-2">
             Formato del documento: {form.establecimiento || "001"}-{form.punto_expedicion || "001"}-0000001
           </p>
+        </div>
+
+        {/* Factura Electrónica SIFEN */}
+        <div>
+          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">
+            Factura Electrónica (ekuatia)
+          </p>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">API Key de ekuatia</label>
+            <div className="relative">
+              <input
+                type={showApiKey ? "text" : "password"}
+                value={form.ekuatia_api_key}
+                onChange={(e) => set("ekuatia_api_key", e.target.value)}
+                placeholder="Ingresá tu API Key de ekuatia"
+                className="w-full px-3 py-2 pr-10 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 font-mono"
+              />
+              <button
+                type="button"
+                onClick={() => setShowApiKey((v) => !v)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              >
+                {showApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+            <p className="text-xs text-gray-400 mt-1">
+              Obtenés tu API Key en el panel de ekuatia (neosystem.com.py). Necesaria para emitir facturas electrónicas.
+            </p>
+          </div>
         </div>
 
         <button

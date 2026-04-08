@@ -1,7 +1,9 @@
 import ModuleGuard from "@/components/layout/ModuleGuard";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, FileText } from "lucide-react";
+
+export const dynamic = "force-dynamic";
 
 export default async function TicketsPage({ params }: { params: { slug: string } }) {
   const supabase = await createClient();
@@ -14,7 +16,7 @@ export default async function TicketsPage({ params }: { params: { slug: string }
 
   const { data: tickets } = await supabase
     .from("tickets")
-    .select("id, ticket_number, total, payment_method, payment_status, created_at, vehicle_types(name)")
+    .select("id, ticket_number, total, payment_method, payment_status, created_at, vehicle_types(name), invoice_number, invoice_cdc, invoice_status")
     .eq("tenant_id", tu.tenant_id)
     .order("created_at", { ascending: false })
     .limit(50);
@@ -40,6 +42,7 @@ export default async function TicketsPage({ params }: { params: { slug: string }
                 <th className="px-6 py-3 text-left">Vehículo</th>
                 <th className="px-6 py-3 text-left">Método</th>
                 <th className="px-6 py-3 text-left">Estado</th>
+                <th className="px-6 py-3 text-left">Factura</th>
                 <th className="px-6 py-3 text-left">Fecha</th>
                 <th className="px-6 py-3 text-right">Total</th>
               </tr>
@@ -47,6 +50,9 @@ export default async function TicketsPage({ params }: { params: { slug: string }
             <tbody className="divide-y divide-gray-50">
               {tickets?.map((t) => {
                 const vt = t.vehicle_types as unknown as { name: string } | null;
+                const invoiceStatus = (t as { invoice_status?: string }).invoice_status ?? "none";
+                const invoiceCdc    = (t as { invoice_cdc?: string }).invoice_cdc;
+                const invoiceNumber = (t as { invoice_number?: string }).invoice_number;
                 return (
                   <tr key={t.id} className="hover:bg-gray-50">
                     <td className="px-6 py-3 text-sm font-medium text-gray-900">{t.ticket_number}</td>
@@ -56,6 +62,24 @@ export default async function TicketsPage({ params }: { params: { slug: string }
                       <span className={`text-xs px-2 py-1 rounded-full font-medium ${STATUS_COLORS[t.payment_status] ?? ""}`}>
                         {t.payment_status === "paid" ? "Pagado" : t.payment_status === "pending" ? "Pendiente" : "Cancelado"}
                       </span>
+                    </td>
+                    <td className="px-6 py-3">
+                      {invoiceStatus === "approved" && invoiceCdc ? (
+                        <a
+                          href={`/api/sifen/kude/${invoiceCdc}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1 text-xs text-blue-600 hover:underline"
+                          title={invoiceNumber ?? ""}
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          {invoiceNumber ?? "KuDE"}
+                        </a>
+                      ) : invoiceStatus === "error" ? (
+                        <span className="text-xs text-red-500 font-medium">Error</span>
+                      ) : (
+                        <span className="text-xs text-gray-300">—</span>
+                      )}
                     </td>
                     <td className="px-6 py-3 text-sm text-gray-400">
                       {new Date(t.created_at).toLocaleDateString("es-PY")}
